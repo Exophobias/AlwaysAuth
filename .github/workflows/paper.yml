@@ -1,0 +1,27 @@
+name: Paper compatibility
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        paper: ['26.3.build.26-alpha', '26.4.build.58-alpha']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Test and package against the selected Paper and authlib versions
+        env:
+          PAPER_API: ${{ matrix.paper }}
+        run: bash gradlew --no-daemon -p paper "-PpaperApiVersion=$PAPER_API" clean test jar verifyPaperApi
