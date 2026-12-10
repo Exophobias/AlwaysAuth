@@ -21,7 +21,7 @@ public class PaperPlatform extends Platform<CommandSourceStack> implements Liste
         PaperAuthenticationHook installedHook = null;
         try {
             installedHook = PaperAuthenticationHook.install(config());
-            sendLogMessage("Paper 26.3 login verification hook installed (online mode preserved)");
+            sendLogMessage("Paper login verification hook installed (online mode preserved)");
             bootstrap.registerCommand("alwaysauth", List.of("aa", "alwaysa"), new AlwaysAuthCommand((source, args) -> {
                 switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
                     case "status" -> cmdStatus(source);
@@ -38,7 +38,7 @@ public class PaperPlatform extends Platform<CommandSourceStack> implements Liste
                 try { installedHook.close(); } catch (Exception restoreFailure) { e.addSuppressed(restoreFailure); }
             }
             super.onDisable();
-            throw new IllegalStateException("Could not initialize Paper 26.3 authentication", e);
+            throw new IllegalStateException("Could not initialize Paper authentication", e);
         }
         authenticationHook = installedHook;
 

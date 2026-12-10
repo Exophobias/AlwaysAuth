@@ -13,6 +13,9 @@ description = upstream.getProperty("description")
 
 val paperApiVersion = providers.gradleProperty("paperApiVersion").getOrElse("26.3.build.26-alpha")
 
+val authlibVersion = if (paperApiVersion.startsWith("26.4.")) "13.0.85" else "10.0.77"
+val authlibMajor = authlibVersion.substringBefore('.')
+
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
@@ -21,11 +24,11 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
-    compileOnly("com.mojang:authlib:10.0.77")
+    compileOnly("com.mojang:authlib:$authlibVersion")
     testImplementation(platform("org.junit:junit-bom:5.14.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testImplementation("com.mojang:authlib:10.0.77")
+    testImplementation("com.mojang:authlib:$authlibVersion")
     testImplementation("io.papermc.paper:paper-api:$paperApiVersion")
     testImplementation("com.google.code.gson:gson:2.13.2")
     testRuntimeOnly("com.h2database:h2:2.3.232")
@@ -47,6 +50,7 @@ val copyCommonSources by tasks.registering(Sync::class) {
 }
 sourceSets.main {
     java.srcDir(generatedSources)
+    java.srcDir("src/authlib$authlibMajor/java")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -78,13 +82,17 @@ tasks.test {
 
 tasks.register("verifyPaperApi") {
     group = "verification"
-    description = "Assert the exact resolved Paper API used for the 26.3 artifact."
+    description = "Assert the exact Paper API and authlib used for the selected target."
     doLast {
         val artifacts = configurations.compileClasspath.get().resolvedConfiguration.resolvedArtifacts
             .filter { it.moduleVersion.id.group == "io.papermc.paper" && it.name == "paper-api" }
         check(artifacts.size == 1 && artifacts.single().moduleVersion.id.version == paperApiVersion) {
             "Expected paper-api $paperApiVersion, got ${artifacts.map { it.moduleVersion.id }}"
         }
+        val authlib = configurations.compileClasspath.get().resolvedConfiguration.resolvedArtifacts
+            .single { it.moduleVersion.id.group == "com.mojang" && it.name == "authlib" }
+        check(authlib.moduleVersion.id.version == authlibVersion)
+        println("com.mojang:authlib:jar:$authlibVersion")
         println("io.papermc.paper:paper-api:jar:$paperApiVersion")
     }
 }

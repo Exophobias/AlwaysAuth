@@ -1,16 +1,16 @@
-# Patriam Paper 26.3 fork
+# Patriam Paper fork
 
-This fork maintains the Paper plugin for Minecraft Java **26.3**, **Java 25**, and
-authlib **10.0.77**. Upstream: [GamerDuck123/AlwaysAuth](https://github.com/GamerDuck123/AlwaysAuth).
+The maintained Paper builds use Java 25. Paper 26.3 uses authlib 10.0.77, and Paper 26.4 uses authlib 13.0.85. The 26.4 implementation preserves the upstream client version and signaling endpoints during discovery refresh. [GamerDuck123/AlwaysAuth](https://github.com/GamerDuck123/AlwaysAuth).
 Other platform sources are retained; this release's verification covers Paper.
 
 Build the maintained Paper plugin from the repository root:
 
 ```sh
-./gradlew --no-daemon -p paper clean test jar verifyPaperApi
+./gradlew --no-daemon -p paper -PpaperApiVersion=26.3.build.26-alpha clean test jar verifyPaperApi
+./gradlew --no-daemon -p paper -PpaperApiVersion=26.4.build.58-alpha clean test jar verifyPaperApi
 ```
 
-The jar is `build/all/AlwaysAuth-paper-0.5.1-patriam.1.jar`. The independent
+The jar is `build/all/AlwaysAuth-paper-0.5.1-patriam.2.jar`. The independent
 Paper build avoids configuring the upstream Fabric, NeoForge, and publishing tools.
 Patriam's canonical release command is `bash tools/build-all.sh AlwaysAuth` from
 the shared coordination workspace; it stages committed bytes as `AlwaysAuth.jar`.

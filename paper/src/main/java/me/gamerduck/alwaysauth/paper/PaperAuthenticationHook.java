@@ -9,17 +9,15 @@ import com.mojang.authlib.services.response.discovery.Endpoints;
 import me.gamerduck.alwaysauth.api.config.SessionConfig;
 import org.bukkit.Bukkit;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.net.Proxy;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.function.Supplier;
 
-/** Redirects only the existing server session's login verification on authlib 10. */
+/** Redirects only the existing server session's login verification. */
 final class PaperAuthenticationHook implements AutoCloseable {
     private final Object sessionService;
     private final Field discoveryField;
@@ -79,7 +77,7 @@ final class PaperAuthenticationHook implements AutoCloseable {
     @SuppressWarnings("unchecked")
     static PaperAuthenticationHook install(Object sessionService, String endpoint) throws ReflectiveOperationException {
         if (!(sessionService instanceof MinecraftServicesSessionService)) {
-            throw new IllegalStateException("Unsupported session service; AlwaysAuth requires Paper 26.3/authlib 10");
+            throw new IllegalStateException("Unsupported Paper session service");
         }
         Field discoveryField = MinecraftServicesSessionService.class.getDeclaredField("discoveryService");
         discoveryField.setAccessible(true);
@@ -92,10 +90,7 @@ final class PaperAuthenticationHook implements AutoCloseable {
 
         Field keysField = MinecraftServicesDiscoveryService.class.getDeclaredField("servicesKeySetEnabled");
         keysField.setAccessible(true);
-        Constructor<MinecraftServicesDiscoveryService> constructor = MinecraftServicesDiscoveryService.class
-                .getDeclaredConstructor(Proxy.class, boolean.class, Supplier.class);
-        constructor.setAccessible(true);
-        MinecraftServicesDiscoveryService replacement = constructor.newInstance(original.getProxy(),
+        MinecraftServicesDiscoveryService replacement = AuthlibBindings.replacement(original,
                 keysField.getBoolean(original), supplier);
         discoveryField.set(sessionService, replacement);
         if (discoveryField.get(sessionService) != replacement) {
@@ -109,8 +104,7 @@ final class PaperAuthenticationHook implements AutoCloseable {
         var sessions = new HashMap<>(discovery.session().endpoints());
         sessions.put("verify", new Endpoint(endpoint));
         return new DiscoveryResponse(response.isOffline() ? "alwaysauth" : response.environment(), response.product(),
-                new Discovery(discovery.product(), discovery.authentication(), new Endpoints(sessions),
-                        discovery.player(), discovery.profiles(), discovery.telemetry()));
+                AuthlibBindings.withSession(discovery, new Endpoints(sessions)));
     }
 
     @Override

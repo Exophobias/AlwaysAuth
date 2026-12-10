@@ -65,23 +65,30 @@ class PaperAuthenticationHookTest {
         Endpoint profiles = new Endpoint("https://session.example/profile/{profileId}");
         Endpoints textures = new Endpoints(Map.of("getTexture", new Endpoint("https://textures.example/{textureId}",
                 List.of("https://textures.example/{textureId}"))));
-        Discovery initial = new Discovery("minecraft", Endpoints.empty(), new Endpoints(Map.of(
-                "verify", new Endpoint("https://session.example/verify"), "join", join, "getProfileById", profiles)),
-                Endpoints.empty(), textures, Endpoints.empty());
+        Discovery initial = exampleDiscovery(new Endpoints(Map.of("verify", new Endpoint("https://session.example/verify"),
+                "join", join, "getProfileById", profiles)), textures);
         AtomicReference<DiscoveryResponse> response = new AtomicReference<>(new DiscoveryResponse("prod", "minecraft", initial));
         MinecraftServicesDiscoveryService original = discovery(response::get);
         TestSession session = new TestSession(original);
         try (PaperAuthenticationHook ignored = PaperAuthenticationHook.install(session, "http://127.0.0.1/verify")) {
             MinecraftServicesDiscoveryService installed = (MinecraftServicesDiscoveryService) sessionField(session, "discoveryService");
+            if (Discovery.class.getRecordComponents().length == 7) {
+                assertEquals("fixture-version", installed.getClass().getMethod("getClientVersion").invoke(installed));
+            }
             assertEquals("http://127.0.0.1/verify", installed.getUrl(Service.SESSION, "verify"));
             assertEquals(join.uri(), installed.getUrl(Service.SESSION, "join"));
             assertEquals(profiles.uri(), installed.getUrl(Service.SESSION, "getProfileById"));
             assertEquals(original.getValidUris(Service.PROFILES, "getTexture"), installed.getValidUris(Service.PROFILES, "getTexture"));
             assertTrue(installed.isAllowedTextureDomain("https://textures.example/abc"));
             assertFalse(installed.isAllowedTextureDomain("https://untrusted.example/abc"));
-            Discovery refreshed = new Discovery("minecraft", initial.authentication(), new Endpoints(Map.of(
-                    "verify", new Endpoint("https://new.example/verify"), "join", new Endpoint("https://new.example/join"))),
-                    initial.player(), initial.profiles(), initial.telemetry());
+            Discovery refreshed = exampleDiscovery(new Endpoints(Map.of("verify", new Endpoint("https://new.example/verify"),
+                    "join", new Endpoint("https://new.example/join"))), textures);
+            Discovery updated = PaperAuthenticationHook.withVerification(response.get(), "local").discovery();
+            for (var part : Discovery.class.getRecordComponents()) {
+                if (!part.getName().equals("session")) {
+                    assertSame(part.getAccessor().invoke(initial), part.getAccessor().invoke(updated));
+                }
+            }
             response.set(new DiscoveryResponse("prod", "minecraft", refreshed));
             assertEquals("https://new.example/join", installed.getUrl(Service.SESSION, "join"));
             assertEquals("http://127.0.0.1/verify", installed.getUrl(Service.SESSION, "verify"));
@@ -110,9 +117,32 @@ class PaperAuthenticationHookTest {
     }
 
     private static MinecraftServicesDiscoveryService discovery(Supplier<DiscoveryResponse> supplier) throws Exception {
-        var constructor = MinecraftServicesDiscoveryService.class.getDeclaredConstructor(Proxy.class, boolean.class, Supplier.class);
-        constructor.setAccessible(true);
-        return constructor.newInstance(Proxy.NO_PROXY, false, supplier);
+        for (var constructor : MinecraftServicesDiscoveryService.class.getDeclaredConstructors()) {
+            constructor.setAccessible(true);
+            if (constructor.getParameterCount() == 3) {
+                return (MinecraftServicesDiscoveryService) constructor.newInstance(Proxy.NO_PROXY, false, supplier);
+            }
+            if (constructor.getParameterCount() == 4) {
+                return (MinecraftServicesDiscoveryService) constructor.newInstance(Proxy.NO_PROXY, false, supplier, "fixture-version");
+            }
+        }
+        throw new AssertionError("Unsupported fixture discovery constructor");
+    }
+
+    private static Discovery exampleDiscovery(Endpoints session, Endpoints profiles) throws Exception {
+        var components = Discovery.class.getRecordComponents();
+        Class<?>[] types = new Class<?>[components.length];
+        Object[] values = new Object[components.length];
+        for (int i = 0; i < components.length; i++) {
+            types[i] = components[i].getType();
+            values[i] = switch (components[i].getName()) {
+                case "product" -> "minecraft";
+                case "session" -> session;
+                case "profiles" -> profiles;
+                default -> new Endpoints(Map.of("fixture", new Endpoint("https://example.invalid/" + i)));
+            };
+        }
+        return Discovery.class.getDeclaredConstructor(types).newInstance(values);
     }
 
     private static Object sessionField(Object session, String name) throws Exception {
