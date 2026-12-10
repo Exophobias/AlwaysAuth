@@ -11,7 +11,7 @@ group = upstream.getProperty("group") + ".paper"
 version = upstream.getProperty("version")
 description = upstream.getProperty("description")
 
-val paperApiVersion = "26.3.build.26-alpha"
+val paperApiVersion = providers.gradleProperty("paperApiVersion").getOrElse("26.3.build.26-alpha")
 
 repositories {
     mavenCentral()
